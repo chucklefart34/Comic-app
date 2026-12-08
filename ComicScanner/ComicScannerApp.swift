@@ -72,6 +72,7 @@ enum Prefs {
     static let includeShipping = "includeShipping"
     static let includeBestOffer = "includeBestOffer"
     static let comicsOnly = "comicsOnly"
+    static let scanListModeKey = "scanListMode"
     static let autoCaptureKey = "autoCapture"
     static let autoUpdateDaysKey = "autoUpdateDays"
     static let lastAutoUpdateKey = "lastAutoUpdate"

@@ -8,6 +8,7 @@ A personal iPhone app for comic collectors: point the camera at a comic, and it 
 
 **Scanning**
 - Camera with a scanning frame, Auto (captures when a cover is steady) or Tap mode, light and camera switch.
+- **List mode** (Cards | List at the top of the Scan screen), like Key Collector's scanner: every book you scan stacks up as a row — cover, title and issue, edition, **KEY** notes, value, and how many sales it's based on (or "estimate") — under a running total. Scanning a book already in the list adds to its count. Swipe right for +1/−1, left to remove; long-press for condition, comps, barcode fix or refresh. The slider button prices the whole list as Low, Mid or High. Key notes come from VerseDB, or from what most sellers' listings say ("1st appearance of …").
 - **Scan tray**: every book you scan becomes a card with its cover, price, condition, quantity and Comps. Each one identifies and prices itself in the background, so you never wait between books. Swipe between cards, see the running **Total**, and **Add N** saves them all to your Collection (one entry per copy).
 - Barcodes: the UPC plus the 5-digit add-on (issue number, cover, printing). One scan per book; if the match is wrong, tap **Wrong? Scan barcode** on its card and scan the barcode to fix it.
 - CGC / PSA slab QR codes: reads the cert page for title, grade, label and signer.

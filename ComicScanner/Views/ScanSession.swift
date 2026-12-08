@@ -28,6 +28,8 @@ final class TrayItem: Identifiable {
     var priceError: String?
     /// Scanning a barcode or another photo to help identify this book.
     var addingPhoto = false
+    /// The key notes were read from how sellers describe the book, not from a database.
+    var keyFromSales = false
     fileprivate var task: Task<Void, Never>?
     /// What the first photo found, worked out while you take the second.
     fileprivate var firstLook: Task<Identification, Never>?
@@ -58,6 +60,8 @@ final class ScanSession {
     var onNeedNewComic: (() -> Void)?
     /// A short message shown over the camera ("Added 3 to Collection").
     var toast: String?
+    /// List mode (like Key Collector's scanner): scanning a book that's already in the list adds to its quantity.
+    var listMode = false
 
     private var toastTask: Task<Void, Never>?
 
@@ -65,6 +69,7 @@ final class ScanSession {
 
     var selected: TrayItem? { items.first { $0.id == selectedID } ?? items.first }
     var totalCents: Int { items.reduce(0) { $0 + $1.totalCents } }
+    var bookCount: Int { items.reduce(0) { $0 + $1.quantity } }
     var addableCount: Int { items.filter { $0.record != nil }.reduce(0) { $0 + $1.quantity } }
     var anyWorking: Bool { items.contains { $0.isWorking } }
 
@@ -199,6 +204,20 @@ final class ScanSession {
     private func use(_ candidate: Candidate, for item: TrayItem, learn: Bool, context: ModelContext, bot: WebBot) async {
         if learn { Identifier.remember(candidate, from: item.identification, context: context) }
 
+        // List mode: the same edition scanned again just adds one to its row.
+        if listMode, let existing = items.first(where: { $0.id != item.id && $0.record?.spec.editionKey == candidate.spec.editionKey }) {
+            existing.quantity += item.quantity
+            withAnimation(.snappy) {
+                items.removeAll { $0.id == item.id }
+                if let index = items.firstIndex(where: { $0.id == existing.id }) {
+                    items.move(fromOffsets: IndexSet(integer: index), toOffset: 0)
+                }
+                selectedID = existing.id
+            }
+            UINotificationFeedbackGenerator().notificationOccurred(.success)
+            show(toast: "×\(existing.quantity) \(candidate.spec.displayTitle)")
+            return
+        }
         let thumbnail = item.photo?.cgImage.flatMap(CoverRecognizer.thumbnailJPEG)
         let previousCondition = item.record?.condition
         let record = ComicRecord(spec: candidate.spec, imageURL: candidate.imageURL ?? candidate.spec.coverImageURL.nilIfEmpty, thumbnail: thumbnail)
@@ -225,6 +244,16 @@ final class ScanSession {
             let result = try await PricingService.valuation(for: record.spec, bot: bot, context: context, forceRefresh: force)
             guard item.record === record else { return }
             record.setValuation(result)
+            // No key notes from a database: use what sellers keep saying ("1st appearance of …"), if most agree.
+            if record.spec.keyNotes.isEmpty {
+                let titles = result.sales.filter { $0.excludedReason == nil }.map(\.listing.title)
+                if let top = ListingMentions.keyPhrases(in: titles).first, top.count * 3 >= max(3, titles.count) {
+                    var spec = record.spec
+                    spec.keyNotes = [top.phrase.prefix(1).uppercased() + top.phrase.dropFirst()]
+                    record.update(spec: spec)
+                    item.keyFromSales = true
+                }
+            }
             // Catalog matches have no picture of their own: use a photo from a matching sale.
             if record.imageURL == nil,
                let photo = result.headlineSales(for: record.spec).first(where: { $0.listing.imageURL != nil })?.listing.imageURL {
@@ -372,6 +401,20 @@ final class ScanSession {
         }
         UINotificationFeedbackGenerator().notificationOccurred(.success)
         show(toast: added == 1 ? "Added 1 comic to Collection" : "Added \(added) comics to Collection")
+    }
+
+    /// List mode: price every book in the list as Low, Mid or High.
+    func setBand(_ band: PriceBand, forAll: Bool = true) {
+        for item in items {
+            guard let record = item.record else { continue }
+            if record.spec.graded {
+                var spec = record.spec
+                spec.graded = false
+                record.update(spec: spec)
+            }
+            record.condition = band.condition
+            record.refreshValue()
+        }
     }
 
     func show(toast text: String) {

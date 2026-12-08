@@ -15,6 +15,7 @@ struct ScanScreen: View {
     @State private var fixItem: TrayItem?
     @State private var confirmingClear = false
     @AppStorage(Prefs.autoCaptureKey) private var autoCapture = true
+    @AppStorage(Prefs.scanListModeKey) private var listMode = false
     @State private var flash = false
 
     var body: some View {
@@ -57,9 +58,21 @@ struct ScanScreen: View {
                         .padding(.bottom, 12)
                 }
             }
+            .frame(height: listMode ? UIScreen.main.bounds.height * 0.36 : nil)
             .clipped()
 
-            if !session.items.isEmpty {
+            if listMode {
+                ScanList(session: session) { item in
+                    compsItem = item
+                } onFix: { item in
+                    fixItem = item
+                } onSearch: { item in
+                    searchTarget = item
+                    showingSearch = true
+                } onAddAll: {
+                    session.addAllToCollection(context: modelContext)
+                }
+            } else if !session.items.isEmpty {
                 ScanTray(session: session) { item in
                     compsItem = item
                 } onFix: { item in
@@ -81,11 +94,14 @@ struct ScanScreen: View {
                 session.handle(event, context: modelContext, bot: bot)
             }
             session.onNeedNewComic = { camera.waitForNextComic() }
+            session.listMode = listMode
             camera.setAutoCapture(autoCapture)
             updateBarcodes()
             await camera.start()
         }
         .onChange(of: session.collectingFor) { _, _ in updateBarcodes() }
+        .onChange(of: listMode) { _, on in session.listMode = on }
+        .animation(.snappy, value: listMode)
         .onChange(of: camera.captureCount) { _, _ in
             flash = true
             withAnimation(.easeOut(duration: 0.35)) { flash = false }
@@ -128,7 +144,7 @@ struct ScanScreen: View {
             }
         }
         .confirmationDialog("Clear all \(session.items.count) scans?", isPresented: $confirmingClear, titleVisibility: .visible) {
-            Button("Clear tray", role: .destructive) { session.clear() }
+            Button(listMode ? "Clear list" : "Clear tray", role: .destructive) { session.clear() }
         } message: {
             Text("They stay in your scan history; only the tray is emptied.")
         }
@@ -152,16 +168,18 @@ struct ScanScreen: View {
                 if !session.items.isEmpty { confirmingClear = true }
             }
             .opacity(session.items.isEmpty ? 0.4 : 1)
-            .accessibilityLabel("Clear the tray")
+            .accessibilityLabel(listMode ? "Clear the list" : "Clear the tray")
             Spacer()
-            HStack(spacing: 8) {
-                Text("Scan").font(.title3.weight(.semibold))
+            // Cards (one book at a time) or List (a running list with a total, like Key Collector's scanner).
+            HStack(spacing: 0) {
+                modeChip("Cards", active: !listMode) { listMode = false }
+                modeChip("List", active: listMode) { listMode = true }
                 if !NetworkMonitor.shared.isOnline {
                     Image(systemName: "wifi.slash").font(.subheadline).foregroundStyle(Theme.caution)
+                        .padding(.horizontal, 8)
                 }
             }
-            .padding(.horizontal, 20)
-            .frame(height: 48)
+            .padding(4)
             .background(.ultraThinMaterial.opacity(0.9), in: Capsule())
             Spacer()
             circleButton("magnifyingglass", active: false) {

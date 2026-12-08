@@ -113,3 +113,21 @@ final class SeriesMatchingTests: XCTestCase {
         XCTAssertEqual(reason("Spectacular Spider-Man #300", series: "Amazing Spider-Man", issue: "300"), "Different series")
     }
 }
+
+final class KeyNotesFromSalesTests: XCTestCase {
+    func testMostSellersAgreeOnTheKey() {
+        let titles = [
+            "Amazing Spider-Man #300 1st appearance of Venom CGC 9.8",
+            "ASM 300 1st Appearance of Venom NM McFarlane",
+            "Amazing Spider-Man #300 1st app of Venom VF",
+            "Amazing Spider-Man 300 Marvel 1988",
+        ]
+        let top = ListingMentions.keyPhrases(in: titles).first
+        XCTAssertEqual(top?.phrase.lowercased().hasSuffix("venom"), true)
+        XCTAssertGreaterThanOrEqual(top?.count ?? 0, 2)
+    }
+
+    func testNoKeyWhenSellersDontSayOne() {
+        XCTAssertTrue(ListingMentions.keyPhrases(in: ["Batman #500 NM", "Batman 500 DC 1993"]).isEmpty)
+    }
+}
